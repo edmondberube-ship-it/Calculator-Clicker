@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator Clicker</title>
+<meta name="theme-color" content="#1d3f8f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:#1b2230;color:#f4f6fb;font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;
+ --case1:#444c5e;--case2:#2c3240;--lcd:#bcd0b0;--ink:#182015;--key:#e9ebf1;--op:#8d99b3;--eqc:#3d8bfd}
+button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:16px}
+
+#cut{background:#0b0e15;cursor:pointer;text-align:center;z-index:6}
+#art{width:min(340px,85vw);max-height:45vh;height:auto;animation:pop .6s ease-out}
+#line{font-size:clamp(20px,5vw,28px);max-width:520px;min-height:3.2em;line-height:1.4}
+#hint{opacity:.6;font-size:14px;animation:blink 1.4s infinite}
+#skip{position:absolute;top:14px;right:14px;background:none;border:1px solid #ffffff55;color:#fff;border-radius:8px;padding:6px 14px}
+@keyframes pop{from{opacity:0;transform:translateY(40px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes blink{50%{opacity:.2}}
+
+#game{gap:8px;padding:8px;justify-content:center}
+#game>*{width:min(380px,100%);flex:none}
+#game>#room{position:relative;flex:0 0 clamp(88px,25dvh,230px);border-radius:16px;overflow:hidden;box-shadow:0 6px 18px #0008}
+#roomArt,#roomArt svg{display:block;width:100%;height:100%}
+#place{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);background:#000b;border-radius:10px;padding:3px 9px;font-size:11px}
+#place b{font-size:13px}
+.watcher{transform:translateX(130px);transition:transform .4s}
+.alert .watcher{transform:none;transition:transform var(--walk,3.5s) linear}
+.scenery{animation:drive 4s linear infinite}
+@keyframes drive{to{transform:translateX(-200px)}}
+.ball{animation:bounce .55s ease-in infinite alternate}
+@keyframes bounce{from{transform:translateY(-34px)}to{transform:translateY(0)}}
+.steam{animation:steam 1.6s ease-in-out infinite alternate}
+@keyframes steam{from{opacity:.2}to{opacity:1;transform:translateY(-5px)}}
+#tip{background:#ffe27a;color:#222;border-radius:12px;padding:6px 12px;text-align:center;font-weight:600;font-size:14px;height:44px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#tip.alert{background:#e0342b;color:#fff;font-size:16px;animation:blink .6s infinite}
+#game>#calc{position:relative;flex:1 1 0;min-height:0;max-height:530px;display:flex;flex-direction:column;background:linear-gradient(var(--case1),var(--case2));border-radius:22px;padding:12px;box-shadow:0 14px 40px #0008,inset 0 2px 0 #ffffff22}
+#lcd{background:var(--lcd);color:var(--ink);border-radius:10px;padding:6px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;box-shadow:inset 0 3px 8px #0005;margin-bottom:10px}
+#status{display:flex;justify-content:space-between;font-size:12px;height:16px}
+#expr{font-size:16px;height:20px}
+#result{font-size:36px;text-align:right;height:40px;line-height:40px;white-space:nowrap;overflow:hidden}
+#keys{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(5,minmax(0,1fr));gap:8px}
+.key{min-height:0;border:0;border-radius:10px;background:var(--key);color:#1d2230;font-size:20px;font-weight:600;box-shadow:0 3px 0 #0007}
+.key.op{background:var(--op)}
+.key.red{background:#e06a5c;color:#fff}
+.key#eq{background:var(--eqc);color:#fff;grid-column:span 2;font-size:28px}
+.key:active,.key.down{transform:translateY(2px);box-shadow:0 1px 0 #0007}
+.key.glow{outline:4px solid #ffd21f;outline-offset:1px;animation:glow .8s infinite alternate}
+.dim .key:not(.glow){opacity:.4}
+@keyframes glow{to{box-shadow:0 0 22px 6px #ffd21f}}
+.shake{animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.float{position:absolute;pointer-events:none;color:#ffe27a;font-weight:800;font-size:26px;text-shadow:0 2px 4px #000;animation:float .7s ease-out forwards}
+@keyframes float{to{transform:translateY(-90px);opacity:0}}
+#bar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#bar button{border:0;border-radius:10px;min-height:42px;padding:6px 2px;font-weight:700;font-size:14px;background:#e9ebf1;color:#1d2230}
+#bar #boost{background:#ffb13d}
+#bar #boost.on{background:#ff5da2;color:#fff}
+#bar button.ready{background:#7ee0a1}
+#bar button:disabled{opacity:.5}
+#golden{position:fixed;z-index:3;width:78px;height:78px;border-radius:50%;border:4px solid #fff6c2;background:radial-gradient(#ffe866,#e8a400);color:#5a3b00;font-size:46px;font-weight:900;box-shadow:0 0 30px 10px #ffd21f;animation:wobble .5s infinite alternate}
+@keyframes wobble{from{transform:rotate(-12deg)}to{transform:rotate(12deg) scale(1.12)}}
+#toast{position:fixed;z-index:7;left:0;right:0;top:4px;margin:auto;width:fit-content;max-width:94%;font-size:13px;background:#7ee0a1;color:#10261a;font-weight:700;border-radius:20px;padding:8px 16px;text-align:center;pointer-events:none;animation:pop .3s}
+
+.modal{background:#000c;z-index:4}
+.panel{width:min(380px,100%);max-height:100%;overflow:auto;background:#2c3240;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px;text-align:center}
+.panel>*{flex:none}
+.panel h2{font-size:20px}
+#have{color:#ffe27a;font-family:ui-monospace,Menlo,Consolas,monospace}
+#items{display:flex;flex-direction:column;gap:7px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:10px;padding:8px 12px;background:#e9ebf1;color:#1d2230;text-align:left;width:100%}
+.item small{display:block;opacity:.7;font-size:12px}
+.item b{white-space:nowrap}
+.item:disabled{opacity:.5}
+.wide{border:0;border-radius:10px;padding:11px;background:#3d8bfd;color:#fff;font-weight:700}
+#lang{background:#0b0e15;z-index:8}
+#items h3{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#aab3c8;text-align:left;margin-top:4px}
+#extras{display:flex;justify-content:space-around;gap:8px}
+#reset,#langBtn{background:none;border:0;color:#aab3c8;text-decoration:underline;font-size:13px;padding:4px}
+#question{font-size:38px;font-family:ui-monospace,Menlo,Consolas,monospace}
+#answers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#answers button{border:0;border-radius:10px;padding:16px;font-size:24px;font-weight:700}
+@media (max-height:640px){#place span{display:none}#game{gap:5px}#game>#room{flex-basis:19dvh}#game>#calc{padding:8px}#lcd{margin-bottom:6px;padding:3px 10px}#tip{height:34px;font-size:12px}#expr{height:16px;font-size:13px}#result{height:30px;line-height:30px;font-size:27px}#bar button{min-height:34px}#keys{gap:5px}.key{font-size:17px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.float{display:none}}
+</style>
+</head>
+<body>
+
+<div id="lang" class="screen">
+  <div class="panel" role="dialog" aria-label="Language">
+    <h2>🌐</h2>
+    <p>Pick a language<br>Choisis une langue<br>Elige un idioma</p>
+    <button class="wide" data-lang="en" lang="en">English</button>
+    <button class="wide" data-lang="fr" lang="fr">Français</button>
+    <button class="wide" data-lang="es" lang="es">Español</button>
+  </div>
+</div>
+
+<div id="cut" class="screen" hidden>
+  <button id="skip">Skip</button>
+  <div id="scene"></div>
+  <p id="line" aria-live="polite"></p>
+  <p id="hint">Tap to continue</p>
+</div>
+
+<div id="game" class="screen" hidden>
+  <div id="room"><div id="roomArt"></div><div id="place"></div></div>
+  <div id="tip" aria-live="polite"></div>
+  <div id="calc">
+    <div id="lcd">
+      <div id="status"><span id="boostInfo"></span><span id="batt"></span></div>
+      <div id="expr"></div><div id="result"></div>
+    </div>
+    <div id="keys"></div>
+  </div>
+  <div id="bar">
+    <button id="shopBtn">Shop</button>
+    <button id="placeBtn">Places</button>
+    <button id="awardBtn">Awards</button>
+    <button id="boost"></button>
+  </div>
+</div>
+
+<button id="golden" aria-label="Golden equals" hidden>=</button>
+<div id="toast" role="status" hidden></div>
+
+<div id="menu" class="screen modal" hidden>
+  <div class="panel" role="dialog" aria-labelledby="menuTitle">
+    <h2 id="menuTitle"></h2>
+    <div id="have"></div>
+    <div id="items"></div>
+    <button id="close" class="wide">Back to calculator</button>
+    <div id="extras" hidden>
+      <button id="langBtn"></button>
+      <button id="reset">Start over</button>
+    </div>
+  </div>
+</div>
+
+<div id="dead" class="screen modal" hidden>
+  <div class="panel" role="dialog">
+    <h2 id="deadTitle"></h2>
+    <p id="deadNote">Solve this to recharge.</p>
+    <div id="question"></div>
+    <div id="answers"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- languages ---------- */
+const LANG = {
+en: {
+  locale:'en-US', skip:'Skip', hint:'Tap to continue',
+  intro:['The school blocked all the clicker games…','…so you try something new.','You pull out a calculator.'],
+  story:[
+    [['The kid next to you sees your score…','1,000'],['…and pulls out a calculator too.','COPYCAT']],
+    [['Soon the whole class is pressing =.','CLICK CLICK CLICK'],['The teacher thinks everyone suddenly loves math.','SO PROUD']],
+    [['The principal hears clicking in every hallway.','CLICK?'],['“Something strange is going on,” says the principal.','INVESTIGATING']],
+    [['The school tries to block calculators!','BLOCKED?'],['But you can’t block math. You win.','CHAMPION']]],
+  art:{blocked:'BLOCKED', nogames:'NO GAMES!', lunch:'TODAY’S LUNCH', food:'🍕 PIZZA  🥛 MILK', quiet:'QUIET', please:'PLEASE', home:'HOME', away:'AWAY', team:'GO TEAM!', bus:'SCHOOL BUS', shh:'Shh!'},
+  places:[['Classroom','The normal spot','The teacher'],['Cafeteria','Golden = shows up twice as often','The lunch monitor'],['Library','Auto = earns double','The librarian'],['Gym','×2 Boost recharges twice as fast','The coach'],['School Bus','Your = adds 50% more','The bus driver']],
+  skins:['Classic','Bubblegum','Ocean','Lava','Solid Gold'],
+  awards:{first:['First Equals','Finish the tutorial'],k1:['Four Digits','Reach 1,000'],k100:['Math Machine','Reach 100,000'],bil:['Billionaire','Reach 1,000,000,000'],
+    auto5:['Robot Fingers','Own 5 Auto ='],team:['Teamwork','Get your first helper'],max:['Fully Powered','Max out a power-up'],gold:['Shiny!','Catch a Golden ='],boost:['Times Two','Use the ×2 Boost'],
+    busy:['Looking Busy','Hide from a grown-up 3 times'],power:['Recharged','Fix a dead battery'],style:['New Look','Buy a calculator skin'],tour:['School Tour','Visit all 5 places'],year:['Next Grade','Start a New School Year']},
+  helpers:['Study Group','Math Club','Computer Lab','Supercomputer','Space Calculator'],
+  perks:[['Better Battery','Battery lasts longer'],['Longer Boost','Boost lasts 3s longer'],['Lucky Golden','Bigger bonus, stays longer'],['Hall Pass','More time to hide, lose less']],
+  heads:['Clicks','Helpers','Power-ups','New School Year','Skins'],
+  shop:'Shop', placesBtn:'Places', awardsBtn:'Awards', back:'Back to calculator', reset:'Start over', resetSure:'Tap again to erase everything', langBtn:'🌐 Language',
+  have:'You have {n}', earned:'{n} of {m} earned', maxed:'MAXED', max:'max', using:'Using', use:'Use', here:'Here', go:'Go',
+  clickNote:'Each = adds more', autoNote:'Presses = every second. Owned: {n}', helperNote:'+{r} every second. Owned: {n}', level:'Level {n} of {m}', skinNote:'New calculator colors',
+  yearName:'🎓 Start a New School Year', yearNote:'Restart score, clicks and helpers. Earn ×{n} forever.', yearSure:'Tap again!',
+  boost:'×2 Boost', boostOn:'×2 ON!', boostIn:'×2 in {n}s', boostLeft:'×2 ON {n}s', auto:'+{n}/s',
+  tut:['TUTORIAL 1 of 2: Type 1×1=','TUTORIAL 2 of 2: Now type Ans+1='], nice:'Nice! ', gotIt:'You got it! Now just click = to go up.',
+  welcome:'Welcome back! Keep clicking = to go up.', justEq:'Just click = to go up! (× starts the boost)', phew:'Phew! You looked busy. Press = to keep going.',
+  upgraded:'Upgraded! Ans+{n} unlocked.', autoBought:'Auto = bought! It clicks for you.', helperBought:'{name} joined you!', perkBought:'{name} upgraded!', skinBought:'{name} skin bought!',
+  newYear:'New school year! Everything now earns ×{n}.', nowIn:'Now at: {name}', charging:'The boost is still recharging.', boostGo:'×2 BOOST! Click = as fast as you can!', boostOver:'Boost over. It is recharging.',
+  golden:'GOLDEN =! Bonus +{n}', alert:'⚠️ {who} is coming! Press AC!', caught:'Caught! You lost {n} points.', charged:'Fully charged! Back to clicking.',
+  dead:'🪫 Battery empty!', solve:'Solve this to recharge.', wrong:'Not quite. Try this one.', award:'🏅 Award: {name}',
+  milestones:{3:'Keep going!',10:'10! This is way better than a blocked website.',25:'25! Check out the Shop.',100:'100!! Certified calculator gamer.',500:'500! A new place is open. Check Places.',2000:'The Library is open! Check Places.',10000:'The Gym is open! Check Places.',50000:'You can ride the School Bus! Check Places.',1000000:'1,000,000! You can start a New School Year in the Shop.'}
+},
+fr: {
+  locale:'fr-CA', skip:'Passer', hint:'Touche pour continuer',
+  intro:['L’école a bloqué tous les jeux de clics…','…alors tu essaies autre chose.','Tu sors une calculatrice.'],
+  story:[
+    [['L’élève à côté de toi voit ton score…','1 000'],['…et sort aussi une calculatrice.','COPIEUR']],
+    [['Bientôt, toute la classe appuie sur =.','CLIC CLIC CLIC'],['L’enseignante croit que tout le monde adore les maths.','TELLEMENT FIÈRE']],
+    [['La direction entend des clics dans tous les couloirs.','CLIC ?'],['« Il se passe quelque chose d’étrange. »','ENQUÊTE']],
+    [['L’école essaie de bloquer les calculatrices !','BLOQUÉ ?'],['Mais on ne peut pas bloquer les maths. Tu gagnes.','CHAMPION']]],
+  art:{blocked:'BLOQUÉ', nogames:'PAS DE JEUX !', lunch:'MENU DU JOUR', food:'🍕 PIZZA  🥛 LAIT', quiet:'SILENCE', please:'S.V.P.', home:'LOCAUX', away:'VISITE', team:'ALLEZ !', bus:'AUTOBUS SCOLAIRE', shh:'Chut !'},
+  places:[['Salle de classe','L’endroit normal','L’enseignante'],['Cafétéria','Le = doré apparaît deux fois plus','La surveillante'],['Bibliothèque','Auto = rapporte le double','La bibliothécaire'],['Gymnase','Le turbo ×2 recharge deux fois plus vite','L’entraîneur'],['Autobus scolaire','Ton = ajoute 50 % de plus','Le chauffeur']],
+  skins:['Classique','Gomme balloune','Océan','Lave','Or pur'],
+  awards:{first:['Premier égal','Finis le tutoriel'],k1:['Quatre chiffres','Atteins 1 000'],k100:['Machine à maths','Atteins 100 000'],bil:['Milliardaire','Atteins 1 000 000 000'],
+    auto5:['Doigts de robot','Possède 5 Auto ='],team:['Travail d’équipe','Obtiens ton premier assistant'],max:['Pleine puissance','Maximise un bonus'],gold:['Brillant !','Attrape un = doré'],boost:['Fois deux','Utilise le turbo ×2'],
+    busy:['L’air occupé','Cache-toi d’un adulte 3 fois'],power:['Rechargé','Répare une pile vide'],style:['Nouveau look','Achète un style'],tour:['Visite de l’école','Visite les 5 lieux'],year:['Année suivante','Commence une nouvelle année']},
+  helpers:['Groupe d’étude','Club de maths','Labo informatique','Superordinateur','Calculatrice spatiale'],
+  perks:[['Meilleure pile','La pile dure plus longtemps'],['Turbo plus long','Le turbo dure 3 s de plus'],['Chance dorée','Bonus plus gros et plus long'],['Laissez-passer','Plus de temps, moins de perte']],
+  heads:['Clics','Assistants','Bonus','Nouvelle année scolaire','Styles'],
+  shop:'Boutique', placesBtn:'Lieux', awardsBtn:'Trophées', back:'Retour à la calculatrice', reset:'Recommencer', resetSure:'Touche encore pour tout effacer', langBtn:'🌐 Langue',
+  have:'Tu as {n}', earned:'{n} sur {m} obtenus', maxed:'MAX', max:'max', using:'Choisi', use:'Choisir', here:'Ici', go:'Aller',
+  clickNote:'Chaque = ajoute plus', autoNote:'Appuie sur = chaque seconde. Possédés : {n}', helperNote:'+{r} par seconde. Possédés : {n}', level:'Niveau {n} sur {m}', skinNote:'Nouvelles couleurs',
+  yearName:'🎓 Nouvelle année scolaire', yearNote:'Score, clics et assistants à zéro. Gains ×{n} pour toujours.', yearSure:'Encore !',
+  boost:'Turbo ×2', boostOn:'×2 actif !', boostIn:'×2 : {n} s', boostLeft:'×2 actif {n} s', auto:'+{n}/s',
+  tut:['TUTORIEL 1 de 2 : Tape 1×1=','TUTORIEL 2 de 2 : Tape Ans+1='], nice:'Bravo ! ', gotIt:'Tu as compris ! Appuie sur = pour monter.',
+  welcome:'Rebonjour ! Appuie sur = pour monter.', justEq:'Appuie sur = pour monter ! (× lance le turbo)', phew:'Ouf ! Tu avais l’air occupé. Continue avec =.',
+  upgraded:'Amélioré ! Ans+{n} débloqué.', autoBought:'Auto = acheté ! Il clique pour toi.', helperBought:'{name} : c’est acheté !', perkBought:'{name} : amélioré !', skinBought:'Style {name} acheté !',
+  newYear:'Nouvelle année ! Tout rapporte maintenant ×{n}.', nowIn:'Lieu : {name}', charging:'Le turbo recharge encore.', boostGo:'TURBO ×2 ! Appuie vite sur = !', boostOver:'Turbo terminé. Il recharge.',
+  golden:'= DORÉ ! Bonus +{n}', alert:'⚠️ {who} arrive ! Appuie sur AC !', caught:'Pris ! Tu as perdu {n} points.', charged:'Pile pleine ! Retour aux clics.',
+  dead:'🪫 Pile vide !', solve:'Résous ceci pour recharger.', wrong:'Pas tout à fait. Essaie celui-ci.', award:'🏅 Trophée : {name}',
+  milestones:{3:'Continue !',10:'10 ! Bien mieux qu’un site bloqué.',25:'25 ! Va voir la Boutique.',100:'100 !! Pro de la calculatrice.',500:'500 ! Un nouveau lieu est ouvert.',2000:'La bibliothèque est ouverte !',10000:'Le gymnase est ouvert !',50000:'Tu peux prendre l’autobus !',1000000:'1 000 000 ! Nouvelle année disponible dans la Boutique.'}
+},
+es: {
+  locale:'es-MX', skip:'Saltar', hint:'Toca para continuar',
+  intro:['La escuela bloqueó todos los juegos de clics…','…así que pruebas algo nuevo.','Sacas una calculadora.'],
+  story:[
+    [['El de al lado ve tu puntuación…','1,000'],['…y también saca una calculadora.','COPIÓN']],
+    [['Pronto toda la clase está pulsando =.','CLIC CLIC CLIC'],['La maestra cree que de pronto todos aman las mates.','QUÉ ORGULLO']],
+    [['El director oye clics en todos los pasillos.','¿CLIC?'],['«Algo raro está pasando», dice el director.','INVESTIGANDO']],
+    [['¡La escuela intenta bloquear las calculadoras!','¿BLOQUEADO?'],['Pero no se pueden bloquear las mates. Ganaste.','CAMPEÓN']]],
+  art:{blocked:'BLOQUEADO', nogames:'¡SIN JUEGOS!', lunch:'MENÚ DE HOY', food:'🍕 PIZZA  🥛 LECHE', quiet:'SILENCIO', please:'POR FAVOR', home:'LOCAL', away:'VISITA', team:'¡VAMOS!', bus:'BUS ESCOLAR', shh:'¡Shh!'},
+  places:[['Salón de clases','El lugar normal','La maestra'],['Cafetería','El = dorado sale el doble','La encargada del comedor'],['Biblioteca','Auto = gana el doble','La bibliotecaria'],['Gimnasio','El turbo ×2 recarga el doble de rápido','El entrenador'],['Bus escolar','Tu = suma 50% más','El chofer']],
+  skins:['Clásico','Chicle','Océano','Lava','Oro puro'],
+  awards:{first:['Primer igual','Termina el tutorial'],k1:['Cuatro cifras','Llega a 1,000'],k100:['Máquina de mates','Llega a 100,000'],bil:['Milmillonario','Llega a 1,000,000,000'],
+    auto5:['Dedos de robot','Ten 5 Auto ='],team:['Trabajo en equipo','Consigue tu primer ayudante'],max:['A toda potencia','Lleva una mejora al máximo'],gold:['¡Brillante!','Atrapa un = dorado'],boost:['Por dos','Usa el turbo ×2'],
+    busy:['Cara de ocupado','Escóndete de un adulto 3 veces'],power:['Recargado','Arregla una batería vacía'],style:['Nuevo estilo','Compra un diseño'],tour:['Recorrido escolar','Visita los 5 lugares'],year:['Siguiente grado','Empieza un nuevo año escolar']},
+  helpers:['Grupo de estudio','Club de mates','Sala de cómputo','Supercomputadora','Calculadora espacial'],
+  perks:[['Mejor batería','La batería dura más'],['Turbo más largo','El turbo dura 3 s más'],['Suerte dorada','Más premio y dura más'],['Permiso de pasillo','Más tiempo y pierdes menos']],
+  heads:['Clics','Ayudantes','Mejoras','Nuevo año escolar','Diseños'],
+  shop:'Tienda', placesBtn:'Lugares', awardsBtn:'Premios', back:'Volver a la calculadora', reset:'Empezar de nuevo', resetSure:'Toca otra vez para borrar todo', langBtn:'🌐 Idioma',
+  have:'Tienes {n}', earned:'{n} de {m} logrados', maxed:'MÁX', max:'máx', using:'En uso', use:'Usar', here:'Aquí', go:'Ir',
+  clickNote:'Cada = suma más', autoNote:'Pulsa = cada segundo. Tienes: {n}', helperNote:'+{r} cada segundo. Tienes: {n}', level:'Nivel {n} de {m}', skinNote:'Nuevos colores',
+  yearName:'🎓 Nuevo año escolar', yearNote:'Reinicia puntos, clics y ayudantes. Ganas ×{n} para siempre.', yearSure:'¡Otra vez!',
+  boost:'Turbo ×2', boostOn:'¡×2 activo!', boostIn:'×2 en {n}s', boostLeft:'×2 activo {n}s', auto:'+{n}/s',
+  tut:['TUTORIAL 1 de 2: Escribe 1×1=','TUTORIAL 2 de 2: Ahora escribe Ans+1='], nice:'¡Bien! ', gotIt:'¡Lo lograste! Ahora pulsa = para subir.',
+  welcome:'¡Hola otra vez! Pulsa = para subir.', justEq:'¡Solo pulsa = para subir! (× activa el turbo)', phew:'¡Uf! Parecías ocupado. Sigue con =.',
+  upgraded:'¡Mejorado! Ans+{n} desbloqueado.', autoBought:'¡Compraste Auto =! Pulsa por ti.', helperBought:'¡{name}: comprado!', perkBought:'¡{name}: mejorado!', skinBought:'¡Diseño {name} comprado!',
+  newYear:'¡Nuevo año escolar! Ahora todo gana ×{n}.', nowIn:'Lugar: {name}', charging:'El turbo aún se está recargando.', boostGo:'¡TURBO ×2! ¡Pulsa = muy rápido!', boostOver:'Se acabó el turbo. Se está recargando.',
+  golden:'¡= DORADO! Premio +{n}', alert:'⚠️ ¡{who} viene! ¡Pulsa AC!', caught:'¡Te vieron! Perdiste {n} puntos.', charged:'¡Batería llena! A seguir.',
+  dead:'🪫 ¡Batería vacía!', solve:'Resuelve esto para recargar.', wrong:'Casi. Prueba con esta.', award:'🏅 Premio: {name}',
+  milestones:{3:'¡Sigue así!',10:'¡10! Mucho mejor que una página bloqueada.',25:'¡25! Mira la Tienda.',100:'¡¡100!! Experto en calculadora.',500:'¡500! Hay un lugar nuevo abierto.',2000:'¡La biblioteca está abierta!',10000:'¡El gimnasio está abierto!',50000:'¡Ya puedes subir al bus!',1000000:'¡1,000,000! Nuevo año escolar disponible en la Tienda.'}
+}
+};
+let lang = 'en', t = LANG.en;
+const say = (text, o={}) => text.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString(t.locale);
+const rand = (a, b) => a + Math.random() * (b - a);
+const int = (a, b) => Math.floor(rand(a, b + 1));
+
+/* ---------- game data ---------- */
+const TIERS = [ {add:1, cost:0}, {add:2, cost:25}, {add:5, cost:150}, {add:10, cost:600},
+  {add:25, cost:2500}, {add:100, cost:15000}, {add:500, cost:100000}, {add:1000, cost:400000},
+  {add:2500, cost:2000000}, {add:5000, cost:10000000}, {add:10000, cost:50000000}, {add:25000, cost:300000000},
+  {add:100000, cost:2500000000}, {add:500000, cost:25000000000}, {add:2500000, cost:250000000000} ];
+const HELPERS = [ {icon:'🧑‍🤝‍🧑', rate:50, cost:3000}, {icon:'📐', rate:400, cost:40000}, {icon:'💻', rate:3000, cost:500000},
+  {icon:'🖥️', rate:25000, cost:7000000}, {icon:'🚀', rate:200000, cost:100000000} ];
+const PERKS = [ {icon:'🔋', cost:500, grow:6, max:5}, {icon:'⏱️', cost:1000, grow:6, max:5},
+  {icon:'🍀', cost:2000, grow:6, max:5}, {icon:'🎫', cost:3000, grow:10, max:3} ];
+const MAXSTARS = 8;
+const PLACES = [
+  {icon:'✏️', need:0, bg:['#8a5a30','#4a2d15']}, {icon:'🍕', need:500, bg:['#a34a34','#4d2015']},
+  {icon:'📚', need:2000, bg:['#4f3421','#21150c']}, {icon:'🏀', need:10000, bg:['#a66a2c','#4a2c0e']},
+  {icon:'🚌', need:50000, bg:['#3c3e46','#17181d']}
+];
+const SKINS = [
+  {cost:0,      v:['#444c5e','#2c3240','#bcd0b0','#182015','#e9ebf1','#8d99b3','#3d8bfd']},
+  {cost:500,    v:['#ff8cc6','#c2478a','#ffe3f1','#521234','#fff4fa','#ffc2e0','#8b3dfd']},
+  {cost:2000,   v:['#1596a8','#0a4f6b','#c9f4ff','#04323f','#e6fbff','#7fd0e0','#0757c9']},
+  {cost:10000,  v:['#5b1a12','#1f0806','#ffb36b','#3a0b00','#ffe1cc','#ff8052','#e8240c']},
+  {cost:100000, v:['#f4cc4d','#9c7410','#fff3c4','#473300','#fffbea','#e8c66a','#8a5a00']}
+];
+const AWARDS = [
+  ['first', () => true], ['k1', () => g.best >= 1000], ['k100', () => g.best >= 100000], ['bil', () => g.best >= 1000000000],
+  ['auto5', () => g.auto >= 5], ['team', () => g.helpers.some(n => n > 0)], ['max', () => PERKS.some((p, i) => g.perks[i] >= p.max)],
+  ['gold', () => g.golds >= 1], ['boost', () => g.boosts >= 1], ['busy', () => g.dodges >= 3], ['power', () => g.recharges >= 1],
+  ['style', () => g.skins.length >= 2], ['tour', () => g.visited.length >= PLACES.length], ['year', () => g.stars >= 1]
+];
+
+/* ---------- place pictures (drawn on a 400×200 canvas) ---------- */
+const R = (x,y,w,h,f,rx=0,more='') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${more}/>`;
+const C = (x,y,r,f,more='') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${more}/>`;
+const P = (d,f,more='') => `<path d="${d}" fill="${f}" ${more}/>`;
+const L = (d,color,w=2,more='') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" ${more}/>`;
+const T = (x,y,text,size,f,more='') => `<text x="${x}" y="${y}" font-size="${size}" fill="${f}" text-anchor="middle" font-weight="bold" ${more}>${text}</text>`;
+const many = (n, draw) => Array.from({length:n}, (_, i) => draw(i)).join('');
+
+function grownUp(o){
+  return `<g class="watcher"><g transform="translate(${o.x || 335} ${o.y || 52})">
+    ${R(-17,88,13,46,o.legs,4)}${R(4,88,13,46,o.legs,4)}${R(-21,130,19,8,'#222',4)}${R(2,130,19,8,'#222',4)}
+    ${L('M-22 48L-34 82',o.shirt,11)}${L('M22 48L34 82',o.shirt,11)}${C(-35,86,6,'#e8b58c')}${C(35,86,6,'#e8b58c')}
+    ${R(-24,36,48,58,o.shirt,14)}${o.body || ''}
+    ${C(0,18,21,'#e8b58c')}${P('M-22 18Q-24-10 0-8Q24-10 22 18Q10 0-22 18Z',o.hair)}
+    ${C(-8,19,2.5,'#222')}${C(8,19,2.5,'#222')}${L('M-14 11L-4 15M14 11L4 15','#222')}${L('M-6 30Q0 27 6 30','#222')}
+    ${o.head || ''}${o.shh ? T(-32,6,t.art.shh,14,'#fff','stroke="#222" stroke-width="3" paint-order="stroke"') : ''}</g></g>`;
+}
+
+const ROOMS = [
+  // Classroom
+  () => R(0,0,400,200,'#f3e3bd') + R(0,148,400,52,'#a9713f') + L('M0 164H400M0 182H400','#8d5a2e') + R(0,144,400,6,'#7d5230')
+    + R(14,40,62,70,'#fff',3) + R(19,45,52,60,'#8fd0f5') + C(56,62,9,'#ffe066') + P('M19 105Q40 78 71 105Z','#66b567') + L('M45 45V105M19 75H71','#fff',4)
+    + R(96,32,208,92,'#8a5a2b',4) + R(102,38,196,80,'#23573f') + T(160,66,'1 × 1 = 1',20,'#eef6ee','font-family="monospace"')
+    + T(205,94,t.art.nogames,18,'#ffe58a') + L('M163 102H247','#ffe58a') + R(140,120,24,5,'#fff',2) + R(176,120,14,5,'#ff9db0',2)
+    + C(342,58,20,'#fff','stroke="#333" stroke-width="4"') + L('M342 58V45M342 58L352 63','#333',3)
+    + R(322,92,50,44,'#fff',2) + T(347,112,'ABC',14,'#d6453d') + T(347,129,'123',14,'#2f6fd6')
+    + many(3, i => { const x = 28 + i*128; return R(x+10,168,7,32,'#555') + R(x+71,168,7,32,'#555') + R(x,160,88,12,'#d59a5b',4)
+        + R(x+14,154,34,6,['#d6453d','#2f6fd6','#3a9b57'][i],2) + L(`M${x+56} 158L${x+76} 154`,'#f2b01e',4); })
+    + C(270,153,8,'#d93a32') + L('M270 146L273 140','#3a7d2c',3),
+  // Cafeteria
+  () => R(0,0,400,200,'#cfe9e4') + L(many(9,i=>`M0 ${i*18}H400`) + many(21,i=>`M${i*20} 0V145`),'#b3d6d0',1)
+    + R(0,145,400,55,'#d9c9a8') + many(10,i=>R(i*40+(i%2)*0,145,20,18,'#c2ad86') + R(i*40+20,163,20,18,'#c2ad86') + R(i*40,181,20,19,'#c2ad86'))
+    + R(118,28,164,46,'#27333d',6) + T(200,47,t.art.lunch,13,'#ffe58a') + T(200,66,t.art.food,13,'#fff')
+    + R(40,108,320,42,'#8e9aa6',4) + R(40,102,320,10,'#c9d2da',3) + L('M60 102V80H340V102','#8e9aa6',4) + R(60,80,280,14,'#ffffff',3,'opacity=".45"')
+    + many(5,i=>{ const x=70+i*55; return R(x,96,40,8,'#6d7883',2) + P(`M${x+4} 96Q${x+20} 82 ${x+36} 96Z`,['#e9b44c','#c8472f','#6aa84f','#f2d16b','#a8642a'][i]); })
+    + many(3,i=>L(`M${88+i*110} 76q-6-7 0-13t0-12`,'#fff',3,'class="steam"'))
+    + R(20,165,360,12,'#c8553d',5) + R(50,177,8,23,'#555') + R(342,177,8,23,'#555')
+    + many(3,i=>{ const x=50+i*115; return R(x,155,70,11,'#f2994a',3) + P(`M${x+10} 162L${x+30} 146L${x+36} 163Z`,'#ffd36b') + C(x+23,156,3,'#c0392b')
+        + R(x+45,145,15,19,'#fff',2) + R(x+45,150,15,7,'#4a90d9') + C(x+66,159,5,'#d93a32'); }),
+  // Library
+  () => R(0,0,400,200,'#7b5a3c') + R(0,150,400,50,'#5b3d27') + P('M70 200L105 160H295L330 200Z','#9e3b3b') + L('M92 192H308','#e0b85a',3)
+    + [8,278].map((sx,s)=>R(sx,18,114,138,'#4a2f1b',4) + many(4,row=>{ let x=sx+7, out=''; const y=24+row*33;
+        for(let i=0;i<20 && x<sx+100;i++){ const w=6+((i*7+row*3+s)%5), h=21+((i*5+row)%8);
+          out+=R(x,y+28-h,w,h,['#c0392b','#2e86c1','#28a06a','#e0a526','#8e5bb5','#d9d2c0'][(i+row*2+s*3)%6],1); x+=w+1; }
+        return out + R(sx+4,y+28,106,5,'#2e1c0f'); })).join('')
+    + R(142,32,116,34,'#f7f0dc',4,'stroke="#2e1c0f" stroke-width="3"') + T(200,47,t.art.quiet,14,'#8a2f2f') + T(200,61,t.art.please,12,'#8a2f2f')
+    + R(150,78,100,66,'#2d4a6b',3) + C(200,98,13,'#5aa0d8') + P('M192 92q8-6 14 2q-4 9-12 5Z','#6ab56a') + L('M200 111V128M186 130H214','#e0b85a',3)
+    + R(60,160,280,12,'#b07a46',4) + R(80,172,10,28,'#7d5230') + R(310,172,10,28,'#7d5230')
+    + P('M122 160Q145 147 162 158Q180 147 202 160Z','#fffaf0') + L('M162 158V160M134 155H152M172 155H190','#888',1)
+    + P('M272 128L304 128L296 110H280Z','#2f8f5b') + L('M288 128V158','#c9a24a',4) + P('M272 128L304 128L326 158H250Z','#ffe58a','opacity=".3"')
+    + R(222,150,34,5,'#c0392b') + R(225,145,30,5,'#2e86c1') + R(220,155,38,5,'#28a06a'),
+  // Gym
+  () => R(0,0,400,200,'#d8cdb8') + many(14,i=>R(i*30,100,29,38,i%2?'#1f4e9c':'#2a62bd'))
+    + R(0,138,400,62,'#d89a52') + many(13,i=>L(`M${i*34} 138L${i*40-40} 200`,'#bd7f3a',1))
+    + L('M0 142H400M200 142V200','#fff',3) + `<ellipse cx="200" cy="170" rx="52" ry="20" fill="none" stroke="#fff" stroke-width="3"/>`
+    + many(3,i=>R(4,92+i*17,86-i*0+i*14,9,'#9b6a38',2) + R(10,101+i*17,5,9,'#555'))
+    + R(143,24,114,36,'#1c1c22',5) + T(172,38,t.art.home,9,'#fff') + T(228,38,t.art.away,9,'#fff') + T(172,54,'21',16,'#ff6a4d') + T(228,54,'19',16,'#ff6a4d')
+    + R(10,26,100,24,'#b3261e') + T(60,43,t.art.team,13,'#fff')
+    + L('M333 62V152','#555',6) + R(298,28,72,50,'#fff',3,'stroke="#555" stroke-width="3"') + R(321,48,26,20,'none',0,'stroke="#e4572e" stroke-width="2"')
+    + L('M314 70l8 28M326 70l3 28M342 70l-3 28M354 70l-8 28M317 80H351M320 91H348','#fff',1.5) + L('M312 69H356','#e4572e',5)
+    + `<ellipse cx="135" cy="182" rx="16" ry="4" fill="#0004"/><g class="ball">` + C(135,165,16,'#e4702e','stroke="#5a2a0c" stroke-width="2"')
+    + L('M119 165H151M135 149V181M124 153Q136 165 124 177M146 153Q134 165 146 177','#5a2a0c',1.5) + '</g>',
+  // School Bus
+  () => R(0,0,400,200,'#9bd7f7') + '<g class="scenery">' + R(0,98,800,45,'#74b85c') + many(4,i=>{ const x=i*200;
+        return R(x+30,78,8,30,'#7a4a22') + C(x+34,70,20,'#3f8f43') + R(x+90,76,46,34,'#e8734f') + P(`M${x+84} 78L${x+113} 54L${x+142} 78Z`,'#8c3b2c')
+          + R(x+106,90,13,20,'#6b3d20') + C(x+170,45,10,'#fff') + C(x+183,45,13,'#fff') + C(x+196,47,9,'#fff'); }) + '</g>'
+    + P('M0 0H400V200H0Z' + many(4,i=>`M${20+i*93} 42h80a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8h-80a8 8 0 0 1-8-8v-52a8 8 0 0 1 8-8Z`),'#f5b914','fill-rule="evenodd"')
+    + many(4,i=>R(12+i*93,42,96,68,'none',8,'stroke="#333" stroke-width="5"') + L(`M${14+i*93} 62h92`,'#333',3))
+    + R(0,0,400,24,'#d99c07') + T(200,18,t.art.bus,15,'#222') + R(0,120,400,7,'#222') + R(0,170,400,30,'#44464d')
+    + many(4,i=>{ const x=14+i*100; return R(x,128,76,64,'#2f6b4f',16) + L(`M${x+12} 144H${x+64}M${x+12} 160H${x+64}`,'#24543e',3) + R(x+6,188,64,12,'#24543e',4); })
+    + R(112,112,26,22,'#d6453d',7) + C(125,104,12,'#c98f66') + P('M113 103q0-17 12-15q14-1 12 15q-10-10-24 0Z','#33210f')
+];
+const WATCHERS = [
+  {shirt:'#6c4ab0', legs:'#33384a', hair:'#4a2a12', head:C(-8,19,7,'none','stroke="#222" stroke-width="2"')+C(8,19,7,'none','stroke="#222" stroke-width="2"'),
+   body:R(10,56,22,28,'#c0392b',2)},
+  {shirt:'#e06a8c', legs:'#4a4f63', hair:'#777', body:R(-15,50,30,46,'#fff',5), head:P('M-23 8Q0-26 23 8Z','#fff','stroke="#bbb"')},
+  {shirt:'#3d7d6e', legs:'#5a4634', hair:'#9a9a9a', head:C(0,-10,10,'#9a9a9a')+C(-8,19,6,'none','stroke="#a33" stroke-width="2"')+C(8,19,6,'none','stroke="#a33" stroke-width="2"'), shh:true},
+  {shirt:'#c0392b', legs:'#23262f', hair:'#222', body:L('M-12 38L0 62L12 38','#222')+R(-6,60,14,9,'#d9dde3',3), head:P('M-22 6Q0-22 22 6L34 8H-22Z','#1f4e9c')},
+  {shirt:'#2d4a7a', legs:'#23262f', hair:'#555', body:C(10,52,5,'#ffd21f'), head:P('M-22 5Q0-24 22 5Z','#1d2b45')+R(-25,3,50,6,'#111',3)}
+];
+const roomArt = i => `<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${t.places[i][0]}">${ROOMS[i]()}${grownUp(WATCHERS[i])}</svg>`;
+
+/* ---------- saving ---------- */
+const SAVE = 'calc-clicker-v2', OLD = 'calc-clicker-v1', LANGKEY = 'calc-clicker-lang';
+const fresh = () => ({count:0, level:0, auto:0, best:0, battery:100, skin:0, skins:[0], place:0, visited:[0],
+  awards:[], golds:0, boosts:0, dodges:0, recharges:0, story:0, helpers:HELPERS.map(() => 0), perks:PERKS.map(() => 0), stars:0});
+const whole = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+function load(){
+  try {
+    let d = JSON.parse(localStorage.getItem(SAVE));
+    if (!d) {
+      const n = whole(Number(localStorage.getItem(OLD)));   // score from the first version
+      if (n < 2) return null;
+      d = {count:n, best:n};
+    }
+    const out = fresh();
+    for (const k in out) {
+      if (Array.isArray(out[k])) { if (Array.isArray(d[k])) out[k] = d[k]; }
+      else if (k in d) out[k] = k === 'battery' ? Math.min(100, Math.max(0, Number(d[k]) || 0)) : whole(d[k]);
+    }
+    out.helpers = HELPERS.map((_, i) => whole(out.helpers[i]));
+    out.perks = PERKS.map((p, i) => Math.min(p.max, whole(out.perks[i])));
+    out.awards = out.awards.filter(id => AWARDS.some(a => a[0] === id));
+    out.level = Math.min(out.level, TIERS.length - 1);
+    out.stars = Math.min(out.stars, MAXSTARS);
+    if (!PLACES[out.place]) out.place = 0;
+    if (!SKINS[out.skin]) out.skin = 0;
+    return out;
+  } catch(e){ return null; }
+}
+function save(){ try { localStorage.setItem(SAVE, JSON.stringify(g)); } catch(e){} }
+function wipe(){ try { localStorage.removeItem(SAVE); localStorage.removeItem(OLD); } catch(e){} }
+
+/* ---------- cutscenes ---------- */
+const svg = body => `<svg id="art" viewBox="0 0 320 220" role="img" aria-hidden="true">${body}</svg>`;
+const laptop = screen => `<rect x="50" y="25" width="220" height="145" rx="10" fill="#555f75"/>${screen}<path d="M25 175h270l-14 20H39z" fill="#8089a0"/>`;
+const introScenes = () => [
+  { text: t.intro[0],
+    art: svg(laptop(`<rect x="60" y="35" width="200" height="125" fill="#b3261e"/>
+      <circle cx="160" cy="82" r="28" fill="none" stroke="#fff" stroke-width="9"/><path d="M141 63l38 38" stroke="#fff" stroke-width="9"/>
+      <text x="160" y="143" fill="#fff" font-size="24" font-weight="bold" text-anchor="middle">${t.art.blocked}</text>`)) },
+  { text: t.intro[1],
+    art: svg(`<circle cx="160" cy="110" r="80" fill="#ffd9a8"/>
+      <circle cx="132" cy="100" r="9" fill="#222"/><circle cx="188" cy="100" r="9" fill="#222"/>
+      <path d="M115 78l32 8M205 78l-32 8" stroke="#222" stroke-width="6" stroke-linecap="round"/>
+      <path d="M128 145q32 22 68-6" fill="none" stroke="#222" stroke-width="6" stroke-linecap="round"/>
+      <text x="270" y="60" font-size="52" fill="#ffe27a">!</text>`) },
+  { text: t.intro[2],
+    art: svg(`<g transform="rotate(-8 160 110)"><rect x="105" y="15" width="110" height="180" rx="14" fill="#444c5e" stroke="#8d99b3" stroke-width="3"/>
+      <rect x="118" y="30" width="84" height="36" rx="4" fill="#bcd0b0"/><text x="196" y="56" font-size="22" font-family="monospace" text-anchor="end" fill="#182015">0</text>
+      ${[0,1,2,3].map(r=>[0,1,2].map(c=>`<rect x="${118+c*30}" y="${78+r*27}" width="24" height="20" rx="4" fill="${r==3&&c==2?'#3d8bfd':'#e9ebf1'}"/>`).join('')).join('')}</g>
+      <path d="M40 220q30-70 100-60l10 60z" fill="#ffd9a8"/>`) }
+];
+const big = (emoji, caption) => svg(`<text x="160" y="125" font-size="72" text-anchor="middle">${emoji}</text>
+  <text x="160" y="195" font-size="22" font-weight="bold" fill="#ffe27a" text-anchor="middle">${caption}</text>`);
+const STORY = [ {at:1000, art:['👀','🧒📱']}, {at:10000, art:['🧮🧮🧮','👩‍🏫🥹']},
+  {at:100000, art:['🤨👂','🕵️']}, {at:1000000, art:['🚫🧮','🏆']} ];
+const storyScenes = i => () => STORY[i].art.map((emoji, j) => ({text: t.story[i][j][0], art: big(emoji, t.story[i][j][1])}));
+let makeScenes = null, scenes = [], scene = 0, typer = null, done = null, cutLock = 0;
+function playScenes(make, after){
+  makeScenes = make; scenes = make(); scene = 0; done = after; cutLock = Date.now() + 700;
+  $('cut').hidden = false; showScene();
+}
+function showScene(){
+  const s = scenes[scene];
+  $('scene').innerHTML = s.art;
+  let i = 0;
+  $('line').textContent = '';
+  clearInterval(typer);
+  typer = setInterval(() => {
+    $('line').textContent = s.text.slice(0, ++i);
+    if (i >= s.text.length) { clearInterval(typer); typer = null; }
+  }, 35);
+}
+function endCut(){ clearInterval(typer); typer = null; $('cut').hidden = true; done(); }
+function advance(){
+  if (Date.now() < cutLock) return;   // fast clicking shouldn't skip the story by accident
+  if (typer) { clearInterval(typer); typer = null; $('line').textContent = scenes[scene].text; return; }
+  if (++scene < scenes.length) showScene(); else endCut();
+}
+
+/* ---------- calculator ---------- */
+const layout = ['AC','DEL','Ans','÷', '7','8','9','×', '4','5','6','−', '1','2','3','+', '0','.','='];
+const buttons = {};
+layout.forEach(k => {
+  const b = document.createElement('button');
+  b.className = 'key' + ('÷×−+'.includes(k) || k === 'Ans' ? ' op' : '') + (k === 'AC' || k === 'DEL' ? ' red' : '');
+  b.textContent = k;
+  if (k === '=') b.id = 'eq';
+  b.addEventListener('click', () => press(k));
+  $('keys').appendChild(b);
+  buttons[k] = b;
+});
+
+const steps = [ { keys: ['1','×','1','='], answer: 1 }, { keys: ['Ans','+','1','='], answer: 2 } ];
+let g = fresh(), step = 0, pos = 0, playing = false;
+let boostLeft, coolLeft, teacherLeft, nextTeacher, goldLeft, nextGold, autoClock, idle;
+function resetTimers(){
+  boostLeft = 0; coolLeft = 0; teacherLeft = 0; nextTeacher = rand(35,60); goldLeft = 0; nextGold = rand(20,35);
+  autoClock = 0; idle = 99;
+}
+
+function glow(k){
+  Object.values(buttons).forEach(b => b.classList.remove('glow'));
+  if (k) buttons[k].classList.add('glow');
+}
+function show(expr, result){
+  $('expr').textContent = expr;
+  const r = $('result');
+  r.textContent = result;
+  r.style.fontSize = String(result).length > 11 ? '24px' : '';
+}
+function tip(text, alert){ $('tip').textContent = text; $('tip').classList.toggle('alert', !!alert); }
+const tutoring = () => step < steps.length;
+const cap = n => Math.min(n, Number.MAX_SAFE_INTEGER);
+const mult = () => (1 + g.stars) * (boostLeft > 0 ? 2 : 1);
+const perClick = () => Math.ceil(TIERS[g.level].add * (g.place === 4 ? 1.5 : 1)) * mult();
+const passive = () => (g.auto * TIERS[g.level].add * (g.place === 2 ? 2 : 1)
+  + HELPERS.reduce((sum, h, i) => sum + h.rate * g.helpers[i], 0)) * mult();
+const autoCost = () => cap(Math.round(50 * Math.pow(1.7, g.auto)));
+const helperCost = i => cap(Math.round(HELPERS[i].cost * Math.pow(1.15, g.helpers[i])));
+const perkCost = i => PERKS[i].cost * Math.pow(PERKS[i].grow, g.perks[i]);
+const yearNeed = () => 1000000 * Math.pow(10, g.stars);
+const alertTime = () => 4 + g.perks[3];
+
+function startGame(){
+  $('game').hidden = false;
+  playing = true; pos = 0;
+  resetTimers(); closeAll();
+  const saved = load();
+  g = saved || fresh();
+  applyLook(); glow(null);
+  if (saved) {            // tutorial already finished before
+    step = steps.length;
+    $('keys').classList.remove('dim');
+    $('bar').style.visibility = '';
+    tip(t.welcome);
+    show('Ans+' + fmt(perClick()), fmt(g.count));
+  } else {
+    step = 0;
+    $('keys').classList.add('dim');
+    $('bar').style.visibility = 'hidden';
+    tip(t.tut[0]);
+    show('', '0');
+    glow(steps[0].keys[0]);
+  }
+  refresh();
+}
+function nudge(){
+  const c = $('calc');
+  c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+}
+function press(k){
+  if (!playing) return;
+  if (tutoring()) return tutorial(k);
+  idle = 0;
+  if (teacherLeft > 0) {
+    if (k !== 'AC') return nudge();
+    teacherLeft = 0; g.dodges++; nextTeacher = rand(40,75);
+    glow(null); show('', '0');
+    tip(t.phew);
+    return refresh();
+  }
+  if (g.battery <= 0) return;
+  if (k === '×') return startBoost();
+  if (k !== '=') { tip(t.justEq); return nudge(); }
+  g.battery = Math.max(0, g.battery - 0.5 / (1 + 0.5 * g.perks[0]));
+  const n = perClick();
+  floatText('+' + fmt(n));
+  gain(n, 'Ans+' + fmt(n));
+}
+function tutorial(k){
+  const s = steps[step];
+  if (k !== s.keys[pos]) return nudge();
+  if (pos === 0) $('expr').textContent = '';
+  pos++;
+  if (k !== '=') { $('expr').textContent += k; glow(s.keys[pos]); return; }
+  g.count = g.best = s.answer;
+  show(s.keys.join(''), g.count);
+  step++; pos = 0;
+  if (tutoring()) { tip(t.nice + t.tut[step]); glow(steps[step].keys[0]); return; }
+  tip(t.gotIt);
+  $('keys').classList.remove('dim');
+  $('bar').style.visibility = '';
+  glow('=');
+  refresh();
+}
+function gain(n, expr){
+  if (buttons['='].classList.contains('glow')) glow(null);
+  g.count = cap(g.count + n);
+  for (const [m, text] of Object.entries(t.milestones))
+    if (g.best < m && g.count >= m) tip(text);
+  g.best = Math.max(g.best, g.count);
+  show(expr, fmt(g.count));
+  refresh();
+}
+function floatText(text){
+  const f = document.createElement('div');
+  f.className = 'float';
+  f.textContent = text;
+  f.style.left = rand(45,70) + '%';
+  f.style.bottom = '60px';
+  $('calc').appendChild(f);
+  setTimeout(() => f.remove(), 700);
+}
+
+/* ---------- screen updates ---------- */
+let toasts = [], toastTimer = null;
+function toast(text){ toasts.push(text); if (!toastTimer) nextToast(); }
+function nextToast(){
+  const text = toasts.shift();
+  $('toast').hidden = !text;
+  if (!text) { toastTimer = null; return; }
+  $('toast').textContent = text;
+  toastTimer = setTimeout(nextToast, 2200);
+}
+function applyLook(){
+  ['--case1','--case2','--lcd','--ink','--key','--op','--eqc'].forEach((n,i) => document.body.style.setProperty(n, SKINS[g.skin].v[i]));
+  const p = PLACES[g.place], [name, perk] = t.places[g.place];
+  document.body.style.background = `linear-gradient(${p.bg[0]}, ${p.bg[1]}) fixed`;
+  $('roomArt').innerHTML = roomArt(g.place);
+  $('place').innerHTML = `<b>${p.icon} ${name}</b> <span>· ${perk}</span>` + (g.stars ? ` ⭐${g.stars}` : '');
+}
+function hud(){
+  $('room').classList.toggle('alert', teacherLeft > 0);
+  const b = Math.ceil(g.battery);
+  $('batt').textContent = (b > 20 ? '🔋 ' : '🪫 ') + b + '%';
+  const rate = playing && !tutoring() ? passive() : 0;
+  $('boostInfo').textContent = boostLeft > 0 ? say(t.boostLeft, {n: Math.ceil(boostLeft)}) : (rate ? say(t.auto, {n: fmt(rate)}) : '');
+  const boost = $('boost');
+  boost.textContent = boostLeft > 0 ? t.boostOn : coolLeft > 0 ? say(t.boostIn, {n: Math.ceil(coolLeft)}) : t.boost;
+  boost.classList.toggle('on', boostLeft > 0);
+  boost.disabled = boostLeft > 0 || coolLeft > 0 || teacherLeft > 0;
+  ['shopBtn','placeBtn','awardBtn'].forEach(id => $(id).disabled = teacherLeft > 0);
+}
+function canBuy(){
+  const next = TIERS[g.level + 1];
+  return (!!next && g.count >= next.cost) || g.count >= autoCost()
+    || HELPERS.some((_, i) => g.count >= helperCost(i))
+    || PERKS.some((p, i) => g.perks[i] < p.max && g.count >= perkCost(i));
+}
+function refresh(){
+  if (tutoring()) { hud(); return; }
+  for (const [id, ok] of AWARDS)
+    if (!g.awards.includes(id) && ok()) { g.awards.push(id); toast(say(t.award, {name: t.awards[id][0]})); }
+  $('shopBtn').classList.toggle('ready', canBuy());
+  hud();
+  if (!$('menu').hidden) syncMenu();
+  save();
+}
+
+/* ---------- menus: shop, places, awards ---------- */
+let rows = [], menuKind = 'shop', armed = false, yearArmed = 0;
+function spend(cost, message){
+  g.count -= cost;
+  show('Ans−' + fmt(cost), fmt(g.count));
+  tip(message);
+}
+function newYear(){
+  g.stars++; g.count = 0; g.level = 0; g.auto = 0; g.helpers = HELPERS.map(() => 0); g.battery = 100;
+  resetTimers(); closeAll(); applyLook();
+  show('', '0');
+  tip(say(t.newYear, {n: 1 + g.stars}));
+}
+function shopRows(){
+  const head = i => ({head: () => t.heads[i]});
+  const list = [head(0),
+    { title: () => { const n = TIERS[g.level+1]; return n ? 'Ans+' + fmt(n.add) : 'Ans+' + fmt(TIERS[g.level].add) + ' (' + t.max + ')'; },
+      note: () => t.clickNote,
+      right: () => TIERS[g.level+1] ? fmt(TIERS[g.level+1].cost) : t.maxed,
+      off: () => !TIERS[g.level+1] || g.count < TIERS[g.level+1].cost,
+      act: () => { const n = TIERS[++g.level]; spend(n.cost, say(t.upgraded, {n: fmt(n.add)})); } },
+    head(1),
+    { title: () => '🤖 Auto =', note: () => say(t.autoNote, {n: g.auto}), right: () => fmt(autoCost()),
+      off: () => g.count < autoCost(),
+      act: () => { const c = autoCost(); g.auto++; spend(c, t.autoBought); } }
+  ];
+  HELPERS.forEach((h, i) => list.push({
+    title: () => h.icon + ' ' + t.helpers[i], note: () => say(t.helperNote, {r: fmt(h.rate * (1 + g.stars)), n: g.helpers[i]}),
+    right: () => fmt(helperCost(i)), off: () => g.count < helperCost(i),
+    act: () => { const c = helperCost(i); g.helpers[i]++; spend(c, say(t.helperBought, {name: t.helpers[i]})); } }));
+  list.push(head(2));
+  PERKS.forEach((p, i) => list.push({
+    title: () => p.icon + ' ' + t.perks[i][0], note: () => t.perks[i][1] + ' · ' + say(t.level, {n: g.perks[i], m: p.max}),
+    right: () => g.perks[i] < p.max ? fmt(perkCost(i)) : t.maxed, off: () => g.perks[i] >= p.max || g.count < perkCost(i),
+    act: () => { const c = perkCost(i); g.perks[i]++; spend(c, say(t.perkBought, {name: t.perks[i][0]})); } }));
+  list.push(head(3), {
+    title: () => t.yearName, note: () => say(t.yearNote, {n: 2 + g.stars}),
+    right: () => g.stars >= MAXSTARS ? t.maxed : Date.now() < yearArmed ? t.yearSure : fmt(yearNeed()),
+    off: () => g.stars >= MAXSTARS || g.count < yearNeed(),
+    act: () => {                       // needs two taps, because it resets things
+      if (Date.now() < yearArmed) { yearArmed = 0; newYear(); } else yearArmed = Date.now() + 3000; } });
+  list.push(head(4));
+  SKINS.forEach((s, i) => list.push({
+    title: () => '🎨 ' + t.skins[i], note: () => t.skinNote,
+    right: () => g.skin === i ? t.using : g.skins.includes(i) ? t.use : fmt(s.cost),
+    off: () => g.skin === i || (!g.skins.includes(i) && g.count < s.cost),
+    act: () => { if (!g.skins.includes(i)) { g.skins.push(i); spend(s.cost, say(t.skinBought, {name: t.skins[i]})); } g.skin = i; applyLook(); } }));
+  return list;
+}
+const placeRows = () => PLACES.map((p, i) => ({
+  title: () => p.icon + ' ' + t.places[i][0], note: () => t.places[i][1],
+  right: () => g.place === i ? t.here : g.best >= p.need ? t.go : '🔒 ' + fmt(p.need),
+  off: () => g.place === i || g.best < p.need,
+  act: () => { g.place = i; if (!g.visited.includes(i)) g.visited.push(i); applyLook(); closeAll(); tip(say(t.nowIn, {name: t.places[i][0]})); } }));
+const awardRows = () => AWARDS.map(([id]) => ({
+  title: () => (g.awards.includes(id) ? '🏅 ' : '🔒 ') + t.awards[id][0], note: () => t.awards[id][1],
+  right: () => g.awards.includes(id) ? '✓' : '', off: () => !g.awards.includes(id), act: () => {} }));
+
+const MENUS = { shop: [() => t.shop, shopRows], places: [() => t.placesBtn, placeRows], awards: [() => t.awardsBtn, awardRows] };
+function openMenu(kind){
+  menuKind = kind; yearArmed = 0;
+  $('menuTitle').textContent = MENUS[kind][0]();
+  rows = MENUS[kind][1]();
+  $('items').textContent = '';
+  rows.forEach(r => {
+    if (r.head) {
+      const h = document.createElement('h3');
+      h.textContent = r.head();
+      $('items').appendChild(h);
+      return;
+    }
+    const b = document.createElement('button');
+    b.className = 'item';
+    b.innerHTML = '<span><span></span><small></small></span><b></b>';
+    b.addEventListener('click', () => { if (r.off()) return; r.act(); refresh(); });
+    r.el = b;
+    $('items').appendChild(b);
+  });
+  $('extras').hidden = kind !== 'awards';
+  $('menu').hidden = false;
+  $('menu').firstElementChild.scrollTop = 0;
+  $('golden').hidden = true; goldLeft = 0;
+  syncMenu();
+}
+function syncMenu(){
+  $('have').textContent = menuKind === 'awards' ? say(t.earned, {n: g.awards.length, m: AWARDS.length}) : say(t.have, {n: fmt(g.count)});
+  rows.forEach(r => {
+    if (r.head) return;
+    const [name, note] = r.el.firstChild.children;
+    name.textContent = r.title(); note.textContent = r.note();
+    r.el.lastChild.textContent = r.right(); r.el.disabled = r.off();
+  });
+}
+function closeAll(){ ['menu','dead','golden'].forEach(id => $(id).hidden = true); goldLeft = 0; }
+
+/* ---------- boost ---------- */
+function startBoost(){
+  if (boostLeft > 0 || coolLeft > 0) { tip(t.charging); return nudge(); }
+  boostLeft = 10 + 3 * g.perks[1]; g.boosts++;
+  tip(t.boostGo);
+  refresh();
+}
+
+/* ---------- golden = ---------- */
+function spawnGold(){
+  goldLeft = 6 + g.perks[2];
+  const b = $('golden');
+  b.style.left = rand(5, Math.max(6, innerWidth - 90)) + 'px';
+  b.style.top = rand(60, Math.max(61, innerHeight * .6)) + 'px';
+  b.hidden = false;
+}
+function catchGold(){
+  if (goldLeft <= 0) return;
+  goldLeft = 0; $('golden').hidden = true; g.golds++;
+  const bonus = cap(Math.floor(Math.max(perClick() * 25, g.count * 0.1) * (1 + 0.3 * g.perks[2])));
+  tip(say(t.golden, {n: fmt(bonus)}));
+  floatText('+' + fmt(bonus));
+  gain(bonus, 'Ans+' + fmt(bonus));
+}
+
+/* ---------- grown-up alert ---------- */
+function startAlert(){
+  teacherLeft = alertTime();
+  goldLeft = 0; $('golden').hidden = true;
+  $('room').style.setProperty('--walk', (teacherLeft - 0.5) + 's');
+  tip(say(t.alert, {who: t.places[g.place][2]}), true);
+  glow('AC'); hud();
+}
+function caught(){
+  const lost = Math.floor(g.count * (10 - 2 * g.perks[3]) / 100);
+  g.count -= lost; nextTeacher = rand(40,75);
+  glow(null);
+  show('Ans−' + fmt(lost), fmt(g.count));
+  tip(say(t.caught, {n: fmt(lost)}));
+  refresh();
+}
+
+/* ---------- battery ---------- */
+let wrongAnswer = false;
+function openBattery(){
+  $('golden').hidden = true; goldLeft = 0;
+  $('menu').hidden = true;
+  wrongAnswer = false;
+  $('deadTitle').textContent = t.dead;
+  $('deadNote').textContent = t.solve;
+  $('dead').hidden = false;
+  ask();
+}
+function ask(){
+  const op = ['+','−','×'][int(0,2)];
+  let a = int(2,12), b = int(2,12);
+  if (op === '−' && b > a) [a, b] = [b, a];
+  const right = op === '+' ? a + b : op === '−' ? a - b : a * b;
+  const set = new Set([right]);
+  while (set.size < 3) set.add(Math.max(0, right + int(-6,6)));
+  $('question').textContent = a + ' ' + op + ' ' + b;
+  $('answers').textContent = '';
+  const ready = Date.now() + 600;       // ignore leftover fast taps
+  [...set].sort(() => Math.random() - .5).forEach(v => {
+    const btn = document.createElement('button');
+    btn.textContent = v;
+    btn.addEventListener('click', () => {
+      if (Date.now() < ready) return;
+      if (v !== right) { $('deadNote').textContent = t.wrong; return ask(); }
+      g.battery = 100; g.recharges++;
+      $('dead').hidden = true;
+      tip(t.charged);
+      refresh();
+    });
+    $('answers').appendChild(btn);
+  });
+}
+
+/* ---------- clock: every timer pauses while a popup or cutscene is open ---------- */
+let last = Date.now(), saveClock = 0;
+function tick(){
+  const now = Date.now(), dt = Math.min((now - last) / 1000, 0.25);
+  last = now;
+  if (!playing || tutoring() || document.hidden || !$('cut').hidden || !$('dead').hidden || !$('lang').hidden) return;
+  const inMenu = !$('menu').hidden;
+  if (teacherLeft > 0) {
+    teacherLeft -= dt;
+    if (teacherLeft <= 0) caught();
+    return;
+  }
+  if (g.battery <= 0) return openBattery();
+  const due = STORY[g.story];
+  if (due && g.best >= due.at && !inMenu) {
+    const i = g.story++; save();
+    $('golden').hidden = true; goldLeft = 0;
+    return playScenes(storyScenes(i), () => {});
+  }
+  const rate = passive();
+  if (rate) {
+    autoClock += dt;
+    if (autoClock >= 1) { autoClock -= 1; gain(rate, 'Ans+' + fmt(rate)); }
+  }
+  if (inMenu) { syncMenu(); return; }
+  idle += dt;
+  if (boostLeft > 0) {
+    boostLeft -= dt;
+    if (boostLeft <= 0) { boostLeft = 0; coolLeft = g.place === 3 ? 30 : 60; tip(t.boostOver); }
+  } else if (coolLeft > 0) coolLeft = Math.max(0, coolLeft - dt);
+  if (goldLeft > 0) { goldLeft -= dt; if (goldLeft <= 0) $('golden').hidden = true; }
+  if (idle < 8) {                       // surprises only happen while you are playing
+    if (g.best >= 50 && (nextTeacher -= dt) <= 0) return startAlert();
+    if (goldLeft <= 0 && (nextGold -= dt * (g.place === 1 ? 2 : 1)) <= 0) { nextGold = rand(30,50); spawnGold(); }
+  }
+  hud();
+  if ((saveClock += dt) > 2) { saveClock = 0; save(); }
+}
+setInterval(tick, 100);
+
+/* ---------- picking a language ---------- */
+function setLang(code){
+  lang = code; t = LANG[code];
+  document.documentElement.lang = code;
+  const texts = {skip:t.skip, hint:t.hint, shopBtn:t.shop, placeBtn:t.placesBtn, awardBtn:t.awardsBtn, close:t.back, reset:t.reset, langBtn:t.langBtn};
+  for (const id in texts) $(id).textContent = texts[id];
+}
+function savedLang(){ try { const c = localStorage.getItem(LANGKEY); return Object.hasOwn(LANG, c) ? c : null; } catch(e){ return null; } }
+function pickLang(code){
+  setLang(code);
+  try { localStorage.setItem(LANGKEY, code); } catch(e){}
+  $('lang').hidden = true;
+  if (!playing) return playScenes(introScenes, startGame);
+  // changed in the middle of a game
+  applyLook(); tip(t.welcome); openMenu('awards'); refresh();
+}
+
+/* ---------- input ---------- */
+$('cut').addEventListener('click', advance);
+$('skip').addEventListener('click', e => { e.stopPropagation(); if (Date.now() >= cutLock) endCut(); });
+$('shopBtn').addEventListener('click', () => openMenu('shop'));
+$('placeBtn').addEventListener('click', () => openMenu('places'));
+$('awardBtn').addEventListener('click', () => openMenu('awards'));
+$('boost').addEventListener('click', () => { idle = 0; startBoost(); });
+$('golden').addEventListener('click', catchGold);
+$('close').addEventListener('click', () => $('menu').hidden = true);
+$('langBtn').addEventListener('click', () => $('lang').hidden = false);
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => pickLang(b.dataset.lang)));
+$('reset').addEventListener('click', () => {
+  if (!armed) {
+    armed = true; $('reset').textContent = t.resetSure;
+    setTimeout(() => { armed = false; $('reset').textContent = t.reset; }, 3000);
+    return;
+  }
+  armed = false; $('reset').textContent = t.reset;
+  wipe(); playing = false; closeAll(); $('game').hidden = true;
+  playScenes(introScenes, startGame);          // your language is kept
+});
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !$('lang').hidden) return;
+  if (!$('cut').hidden) {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); if (!e.repeat) advance(); }
+    return;
+  }
+  if (!$('menu').hidden || !$('dead').hidden) {
+    if (e.key === 'Escape') $('menu').hidden = true;
+    return;               // let Enter work on the popup buttons
+  }
+  const map = {Enter:'=', '=':'=', '*':'×', x:'×', X:'×', '+':'+', '-':'−', '/':'÷', a:'Ans', A:'Ans', Backspace:'DEL', Escape:'AC'};
+  const k = map[e.key] || (/^[0-9.]$/.test(e.key) ? e.key : null);
+  if (!k) return;
+  e.preventDefault();
+  if (e.repeat) return;   // holding the key down doesn't count
+  const b = buttons[k];
+  b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 90);
+  press(k);
+});
+const known = savedLang();
+if (known) { setLang(known); $('lang').hidden = true; playScenes(introScenes, startGame); cutLock = 0; }
+</script>
+</body>
+</html>
