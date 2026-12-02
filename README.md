@@ -5,8 +5,24 @@ The school blocked all the clicker games, so you pull out a calculator.
 ## How to play
 - Pick a language (English, French or Spanish).
 - Finish the tutorial: `1×1=` then `Ans+1=`.
-- Press `=` to make your number go up.
-- Buy upgrades, visit new places and press `AC` when a grown-up walks in.
+- Tap or click `=` to make your number go up.
+- On a computer you can also press Enter or Space. Esc is `AC` and X starts the boost.
+- Works on computers and on phones, upright or sideways.
+- Buy 12 kinds of helpers (×1, ×10 or ×100 at a time), helper upgrades and big upgrades in the Shop.
+- Catch Golden `=` for lucky bonuses, frenzies and click storms.
+- At 1,000,000 points, Rebirth for Gold Stars and spend them on permanent upgrades.
+- Come back every day for a daily reward that grows with your streak.
+- Every award you earn adds +1% points.
+- Visit new places and press `AC` when a grown-up walks in.
+
+- A narrator reads the cutscenes and tutorial. The round speaker button turns him off.
+- Auto and helpers keep earning while you are away, for up to 8 hours.
+
+## Voice credits
+The narrator clips were made with [Piper](https://github.com/rhasspy/piper) voices:
+- English: `en_US-joe` (dataset licence: CC0)
+- French: `fr_FR-upmc`, speaker Pierre (dataset: <https://github.com/marytts/upmc-pierre-data>, licence: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The French clips are shared under the same licence.
+- Spanish: `es_ES-davefx` (dataset licence: CC0)
 
 ## Files
 Keep all the files together in the same folder.
